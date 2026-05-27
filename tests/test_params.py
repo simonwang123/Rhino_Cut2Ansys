@@ -28,3 +28,25 @@ def test_secondary_requires_four_points():
     invalid = DamParameters(**{**asdict(params), "secondary_rockfill_points": ((0.0, 0.0),)})
     with pytest.raises(ValueError, match="exactly four"):
         invalid.validate()
+
+
+def test_target_block_length_must_be_positive():
+    params = default_parameters()
+    invalid = DamParameters(**{**asdict(params), "target_block_length": 0.0})
+    with pytest.raises(ValueError, match="target_block_length"):
+        invalid.validate()
+
+
+def test_secondary_points_do_not_need_polygon_order_for_validation():
+    params = DamParameters(
+        **{
+            **asdict(default_parameters()),
+            "secondary_rockfill_points": (
+                (25.0, 160.0),
+                (50.0, 160.0),
+                (80.0, 120.0),
+                (105.0, 120.0),
+            ),
+        }
+    )
+    assert params.validate() is params

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Sequence
 
-from .geometry import Point2D, polygon_area, unique_sorted
+from .geometry import Point2D, orientation, unique_sorted
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class DamParameters:
     bench_width: float
     secondary_rockfill_points: tuple[tuple[float, float], ...]
     max_lift_height: float = 10.0
+    target_block_length: float = 20.0
     crest_regular_depth: float = 10.0
     tolerance: float = 1e-6
 
@@ -45,6 +47,8 @@ class DamParameters:
             raise ValueError("axis_length must be positive.")
         if self.max_lift_height <= 0:
             raise ValueError("max_lift_height must be positive.")
+        if self.target_block_length <= 0:
+            raise ValueError("target_block_length must be positive.")
         if self.crest_regular_depth < 0:
             raise ValueError("crest_regular_depth cannot be negative.")
         if self.bench_count != len(self.bench_elevations):
@@ -69,13 +73,20 @@ class DamParameters:
         if len(self.secondary_rockfill_points) != 4:
             raise ValueError("secondary_rockfill_points must contain exactly four points.")
         points = as_points(self.secondary_rockfill_points)
-        if abs(polygon_area(points)) <= tol:
+        if not has_non_collinear_triplet(points, tol):
             raise ValueError("secondary_rockfill_points must form a non-degenerate polygon.")
         return self
 
 
 def as_points(points: Sequence[tuple[float, float]]) -> tuple[Point2D, ...]:
     return tuple(Point2D(float(x), float(z)) for x, z in points)
+
+
+def has_non_collinear_triplet(points: Sequence[Point2D], tolerance: float) -> bool:
+    unique_points = {point.rounded() for point in points}
+    if len(unique_points) < 3:
+        return False
+    return any(abs(orientation(a, b, c)) > tolerance for a, b, c in combinations(points, 3))
 
 
 def default_parameters() -> DamParameters:
@@ -91,13 +102,13 @@ def default_parameters() -> DamParameters:
         cushion_layer_bottom_thickness=3.0,
         transition_layer_top_thickness=3.0,
         transition_layer_bottom_thickness=6.0,
-        bench_count=3,
-        bench_elevations=(160.0, 140.0, 120.0),
+        bench_count=0,
+        bench_elevations=(),
         bench_width=5.0,
         secondary_rockfill_points=(
-            (45.0, 150.0),
-            (70.0, 150.0),
-            (160.0, 110.0),
-            (120.0, 110.0),
+            (25, 160),
+            (50, 160),
+            (80, 120),
+            (100, 120),
         ),
     )

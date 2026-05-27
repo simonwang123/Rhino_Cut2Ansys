@@ -184,7 +184,8 @@ def build_benches(params: DamParameters) -> list[BenchControl]:
 def build_secondary_boundary(
     params: DamParameters, downstream_polyline: Polyline2D, dam_polygon: tuple[Point2D, ...]
 ) -> SecondaryBoundary:
-    points = as_points(params.secondary_rockfill_points)
+    input_points = as_points(params.secondary_rockfill_points)
+    points = normalize_horizontal_trapezoid_points(input_points, params.tolerance)
     right_edge_index = find_right_edge_index(points)
     right_start = points[right_edge_index]
     right_end = points[(right_edge_index + 1) % len(points)]
@@ -194,12 +195,30 @@ def build_secondary_boundary(
     if start_on_downstream and end_on_downstream:
         replacement = downstream_polyline.path_between(right_start, right_end)
         polygon_points = replace_polygon_edge(points, right_edge_index, replacement, params.tolerance)
-        return SecondaryBoundary(points, tuple(polygon_points), (right_start, right_end), True)
+        return SecondaryBoundary(input_points, tuple(polygon_points), (right_start, right_end), True)
 
     validate_secondary_straight_edge(
         right_start, right_end, downstream_polyline, dam_polygon, params.tolerance
     )
-    return SecondaryBoundary(points, points, (right_start, right_end), False)
+    return SecondaryBoundary(input_points, points, (right_start, right_end), False)
+
+
+def normalize_horizontal_trapezoid_points(
+    points: tuple[Point2D, ...], tolerance: float
+) -> tuple[Point2D, ...]:
+    z_values = unique_sorted((point.z for point in points), tolerance)
+    if len(z_values) != 2:
+        return points
+    bottom_z, top_z = z_values
+    top_points = sorted((point for point in points if abs(point.z - top_z) <= tolerance), key=lambda p: p.x)
+    bottom_points = sorted(
+        (point for point in points if abs(point.z - bottom_z) <= tolerance), key=lambda p: p.x
+    )
+    if len(top_points) != 2 or len(bottom_points) != 2:
+        return points
+    top_left, top_right = top_points
+    bottom_left, bottom_right = bottom_points
+    return (top_left, top_right, bottom_right, bottom_left)
 
 
 def find_right_edge_index(points: tuple[Point2D, ...]) -> int:
