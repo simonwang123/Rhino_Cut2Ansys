@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import ceil
 
-from .geometry import Point2D, interpolate, polygon_area, unique_sorted
+from .geometry import Point2D, interpolate, polygon_area, same_point, unique_sorted
 from .params import DamParameters
 from .section import SectionModel, build_section_model
 
@@ -25,6 +25,25 @@ class Block2D:
     @property
     def area(self) -> float:
         return abs(polygon_area(self.vertices))
+
+    def profile_points(self, tolerance: float = 1e-6) -> tuple[Point2D, ...]:
+        points: list[Point2D] = []
+        for point in self.vertices:
+            if not points or not same_point(point, points[-1], tolerance):
+                points.append(point)
+        if len(points) > 1 and same_point(points[0], points[-1], tolerance):
+            points.pop()
+        return tuple(points)
+
+    def profile_shape(self, tolerance: float = 1e-6) -> str:
+        points = self.profile_points(tolerance)
+        if abs(polygon_area(points)) <= tolerance:
+            return "invalid"
+        if len(points) == 3:
+            return "triangle"
+        if len(points) == 4:
+            return "quadrilateral"
+        return "invalid"
 
     def edge_keys(self, digits: int = 9) -> list[tuple[tuple[float, float], tuple[float, float]]]:
         keys = []
